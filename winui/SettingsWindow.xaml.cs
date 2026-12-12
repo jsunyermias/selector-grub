@@ -128,10 +128,10 @@ public sealed partial class SettingsWindow : Window
         {
             FitCurrentPage(center: true);
             UpdateTabRegion();
+            Root.XamlRoot.Changed += (_, _) => UpdateTabRegion();
         };
         SettingsTabs.SizeChanged += (_, _) => UpdateTabRegion();
         AppTitleBar.SizeChanged += (_, _) => UpdateTabRegion();
-        AppWindow.TitleBar.LayoutMetricsChanged += (_, _) => UpdateTabRegion();
     }
 
     private void OnTabChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
