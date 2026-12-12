@@ -1,0 +1,14 @@
+Selector GRUB para Windows (WinUI 3)
+====================================
+
+Para usarlo, descarga Instalar-SelectorGRUB.exe desde Releases.
+
+Argumentos
+----------
+    SelectorGRUB.exe -Carpeta "D:\"
+    SelectorGRUB.exe -Preferencias "C:\ruta\entradas.json"
+    SelectorGRUB.exe -VistaPrevia
+
+Compilar en Windows con el SDK de .NET 9
+----------------------------------------
+    dotnet publish -c Release -p:Platform=x64 -o publish

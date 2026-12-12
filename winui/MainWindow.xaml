@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="SelectorGrub.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:SelectorGrub"
+    Title="Selector de arranque GRUB">
+
+    <Window.SystemBackdrop>
+        <MicaBackdrop />
+    </Window.SystemBackdrop>
+
+    <Grid x:Name="Root">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid.KeyboardAccelerators>
+            <KeyboardAccelerator Key="Escape" Invoked="OnEscape" />
+        </Grid.KeyboardAccelerators>
+
+        <!-- Barra de título propia: los botones de la ventana los pone Windows. -->
+        <!-- El lápiz es una zona «passthrough»: recibe clics aunque esté en la barra de título. -->
+        <Grid x:Name="AppTitleBar" Height="40" Padding="16,0,0,0" ColumnSpacing="6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Image x:Name="TitleIcon" Width="16" Height="16" VerticalAlignment="Center" />
+            <Button x:Name="EditButton" Grid.Column="1" Click="OnOpenEditor" Width="32" Height="28" Padding="0"
+                    VerticalAlignment="Center" Background="Transparent" BorderThickness="0"
+                    ToolTipService.ToolTip="Personalizar entradas" AutomationProperties.Name="Personalizar entradas">
+                <FontIcon Glyph="&#xE70F;" FontSize="14" />
+            </Button>
+            <TextBlock x:Name="TitleText" Grid.Column="2" VerticalAlignment="Center" Margin="2,0,0,0"
+                       Style="{StaticResource CaptionTextBlockStyle}" Text="Selector de arranque GRUB" />
+        </Grid>
+
+        <!-- Selector -->
+        <StackPanel x:Name="SelectorView" Grid.Row="1" Padding="24,8,24,20" Spacing="16">
+            <InfoBar x:Name="Notice" Visibility="Collapsed" IsOpen="False" IsClosable="False" MaxWidth="560">
+                <InfoBar.Content>
+                    <StackPanel x:Name="NoticeButtons" Orientation="Horizontal" Spacing="8" Margin="0,0,0,12">
+                        <Button Content="Reintentar" Click="OnRetry" />
+                        <Button Content="Elegir carpeta…" Click="OnChooseFolder" />
+                    </StackPanel>
+                </InfoBar.Content>
+            </InfoBar>
+
+            <!-- Secundarias y principales comparten el borde izquierdo. -->
+            <StackPanel HorizontalAlignment="Center" Spacing="16">
+            <GridView x:Name="SecondaryList" HorizontalAlignment="Left"
+                      SelectionMode="Single" IsItemClickEnabled="True"
+                      ItemClick="OnTileClick" SelectionChanged="OnTileSelected"
+                      AutomationProperties.Name="Entradas secundarias">
+                <GridView.ItemContainerStyle>
+                    <Style TargetType="GridViewItem">
+                        <Setter Property="Margin" Value="6,4,2,4" />
+                        <Setter Property="Padding" Value="0" />
+                        <Setter Property="MinWidth" Value="0" />
+                        <Setter Property="MinHeight" Value="0" />
+                    </Style>
+                </GridView.ItemContainerStyle>
+                <GridView.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <local:WrapPanel />
+                    </ItemsPanelTemplate>
+                </GridView.ItemsPanel>
+                <GridView.ItemTemplate>
+                    <DataTemplate x:DataType="local:Tile">
+                        <Border Height="44" CornerRadius="{StaticResource ControlCornerRadius}"
+                                Background="{x:Bind Fill, Mode=OneWay}"
+                                BorderBrush="{x:Bind Stroke, Mode=OneWay}" BorderThickness="{x:Bind StrokeThickness, Mode=OneWay}"
+                                ToolTipService.ToolTip="{x:Bind Label, Mode=OneWay}">
+                            <StackPanel Orientation="Horizontal" Padding="12,0" Spacing="10">
+                                <Image Source="{x:Bind Icon, Mode=OneWay}" Width="20" Height="20" VerticalAlignment="Center" />
+                                <TextBlock Text="{x:Bind Label, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}"
+                                           VerticalAlignment="Center" MaxWidth="260" TextTrimming="CharacterEllipsis" />
+                                <FontIcon Glyph="&#xE70D;" FontSize="10" VerticalAlignment="Center"
+                                          Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                          Visibility="{x:Bind ChevronVisibility}" />
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </GridView.ItemTemplate>
+            </GridView>
+
+            <GridView x:Name="MainList" HorizontalAlignment="Left"
+                      SelectionMode="Single" IsItemClickEnabled="True"
+                      ItemClick="OnTileClick" SelectionChanged="OnTileSelected"
+                      AutomationProperties.Name="Sistemas">
+                <GridView.ItemContainerStyle>
+                    <Style TargetType="GridViewItem">
+                        <Setter Property="Margin" Value="6" />
+                        <Setter Property="Padding" Value="0" />
+                        <Setter Property="MinWidth" Value="0" />
+                        <Setter Property="MinHeight" Value="0" />
+                    </Style>
+                </GridView.ItemContainerStyle>
+                <GridView.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <ItemsWrapGrid Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                </GridView.ItemsPanel>
+                <GridView.ItemTemplate>
+                    <DataTemplate x:DataType="local:Tile">
+                        <Border Width="164" Height="148" CornerRadius="{StaticResource OverlayCornerRadius}"
+                                Background="{x:Bind Fill, Mode=OneWay}"
+                                BorderBrush="{x:Bind Stroke, Mode=OneWay}" BorderThickness="{x:Bind StrokeThickness, Mode=OneWay}"
+                                ToolTipService.ToolTip="{x:Bind Label, Mode=OneWay}">
+                            <Grid>
+                                <StackPanel VerticalAlignment="Center" Spacing="6" Padding="10,0">
+                                    <Image Source="{x:Bind Icon, Mode=OneWay}" Width="60" Height="60" Margin="0,0,0,6" />
+                                    <TextBlock Text="{x:Bind Label, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}"
+                                               HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{x:Bind Subtitle, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                               HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                                <FontIcon Glyph="&#xE70D;" FontSize="10" Margin="0,10,10,0"
+                                          HorizontalAlignment="Right" VerticalAlignment="Top"
+                                          Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                          Visibility="{x:Bind ChevronVisibility}" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </GridView.ItemTemplate>
+            </GridView>
+            </StackPanel>
+
+            <Grid>
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                    <Button x:Name="SaveButton" Style="{StaticResource AccentButtonStyle}" Click="OnSave" MinWidth="110">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE74E;" FontSize="14" />
+                            <TextBlock Text="Guardar" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="RestartButton" Click="OnSaveAndRestart">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE777;" FontSize="14" />
+                            <TextBlock Text="Guardar y reiniciar" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+    </Grid>
+</Window>

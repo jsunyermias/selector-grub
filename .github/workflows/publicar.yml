@@ -1,0 +1,51 @@
+name: Instaladores
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash paquetes/crear-deb.sh "${GITHUB_REF_NAME#v}"
+      - run: mv selector-grub_*_all.deb selector-grub.deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: selector-grub.deb
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+      - run: dotnet publish winui/SelectorGrub.csproj -c Release -p:Platform=x64 -o winui/publish
+      - run: choco install innosetup -y --no-progress
+      - run: '& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DVersion=$($env:GITHUB_REF_NAME.Substring(1))" paquetes\windows.iss'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: salida/Instalar-SelectorGRUB.exe
+          if-no-files-found: error
+
+  borrador:
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$GITHUB_REF_NAME" selector-grub.deb Instalar-SelectorGRUB.exe --draft --verify-tag --generate-notes

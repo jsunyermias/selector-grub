@@ -1,0 +1,35 @@
+name: Pruebas
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y grub-common
+      - run: python3 -m unittest discover -s tests -v
+      - run: bash -n instalar.sh paquetes/copiar.sh paquetes/crear-deb.sh
+      - run: bash paquetes/crear-deb.sh 0.0.0
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+      - run: dotnet publish winui/SelectorGrub.csproj -c Release -p:Platform=x64 -o winui/publish
+      - run: choco install innosetup -y --no-progress
+      - run: '& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" paquetes\windows.iss'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Instalar-SelectorGRUB
+          path: salida/Instalar-SelectorGRUB.exe
+          if-no-files-found: error

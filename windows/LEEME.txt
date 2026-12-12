@@ -1,0 +1,9 @@
+Selector GRUB, edición WPF para Windows
+=======================================
+
+Lo normal es usar Instalar-SelectorGRUB.exe, de la página de Releases.
+Esta edición no necesita compilación y usa Windows PowerShell 5.1.
+
+«Vista previa.cmd» la prueba con entradas ficticias.
+«Abrir selector.cmd» la abre sin instalarla.
+«Instalar selector.cmd» la añade al menú Inicio.

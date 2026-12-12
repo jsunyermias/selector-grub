@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Elegir opción de arranque
+Comment=Elige qué sistema arrancará la próxima vez
+Icon=selector-grub
+Exec=/usr/bin/python3 /usr/lib/selector-grub/selector.py
+Terminal=false
+Categories=System;Settings;
+Keywords=grub;arranque;reiniciar;windows;linux;

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Selector GRUB</vendor>
+  <action id="org.selectorgrub.elegir">
+    <description>Elegir el sistema que arrancará</description>
+    <message>Se necesita permiso para elegir el sistema que arrancará</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/selector-grub/elegir_arranque.py</annotate>
+  </action>
+  <action id="org.selectorgrub.configurar">
+    <description>Configurar el selector de arranque</description>
+    <message>Escribe tu contraseña para configurar el selector de arranque</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/selector-grub/configurar_arranque.py</annotate>
+  </action>
+</policyconfig>
