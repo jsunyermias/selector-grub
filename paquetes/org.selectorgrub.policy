@@ -4,8 +4,26 @@
 <policyconfig>
   <vendor>Selector GRUB</vendor>
   <action id="org.selectorgrub.elegir">
-    <description>Elegir el sistema que arrancará</description>
-    <message>Se necesita permiso para elegir el sistema que arrancará</message>
+    <description>Choose boot system</description>
+    <description xml:lang="es">Elegir opción de arranque</description>
+    <description xml:lang="ca">Tria el sistema d’arrencada</description>
+    <description xml:lang="fr">Choisir le système à démarrer</description>
+    <description xml:lang="de">Startsystem auswählen</description>
+    <description xml:lang="it">Scegli il sistema da avviare</description>
+    <description xml:lang="pt_BR">Escolher sistema de inicialização</description>
+    <description xml:lang="nl">Opstartsysteem kiezen</description>
+    <description xml:lang="pl">Wybierz system do uruchomienia</description>
+    <description xml:lang="ja">起動するシステムを選択</description>
+    <message>Authorize changing the boot system</message>
+    <message xml:lang="es">Autorizar el cambio del sistema de arranque</message>
+    <message xml:lang="ca">Autoritza el canvi del sistema d’arrencada</message>
+    <message xml:lang="fr">Autoriser le changement du système de démarrage</message>
+    <message xml:lang="de">Änderung des Startsystems erlauben</message>
+    <message xml:lang="it">Autorizza la modifica del sistema di avvio</message>
+    <message xml:lang="pt_BR">Autorizar alteração do sistema de inicialização</message>
+    <message xml:lang="nl">Wijziging van het opstartsysteem toestaan</message>
+    <message xml:lang="pl">Zezwól na zmianę systemu rozruchowego</message>
+    <message xml:lang="ja">起動システムの変更を許可</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
@@ -14,8 +32,26 @@
     <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/selector-grub/elegir_arranque.py</annotate>
   </action>
   <action id="org.selectorgrub.configurar">
-    <description>Configurar el selector de arranque</description>
-    <message>Escribe tu contraseña para configurar el selector de arranque</message>
+    <description>Set up the selector</description>
+    <description xml:lang="es">Preparar el selector</description>
+    <description xml:lang="ca">Configura el selector</description>
+    <description xml:lang="fr">Configurer le sélecteur</description>
+    <description xml:lang="de">Startauswahl einrichten</description>
+    <description xml:lang="it">Configura il selettore</description>
+    <description xml:lang="pt_BR">Configurar o seletor</description>
+    <description xml:lang="nl">Opstartkiezer instellen</description>
+    <description xml:lang="pl">Skonfiguruj wybór systemu</description>
+    <description xml:lang="ja">起動セレクターのセットアップ</description>
+    <message>Authenticate to configure the boot selector</message>
+    <message xml:lang="es">Autentícate para configurar el selector de arranque</message>
+    <message xml:lang="ca">Autentica’t per configurar el selector d’arrencada</message>
+    <message xml:lang="fr">Authentifiez-vous pour configurer le sélecteur de démarrage</message>
+    <message xml:lang="de">Authentifizieren Sie sich, um die Startauswahl einzurichten</message>
+    <message xml:lang="it">Autenticati per configurare il selettore di avvio</message>
+    <message xml:lang="pt_BR">Autentique-se para configurar o seletor de inicialização</message>
+    <message xml:lang="nl">Meld u aan om de opstartkiezer in te stellen</message>
+    <message xml:lang="pl">Uwierzytelnij się, aby skonfigurować wybór systemu</message>
+    <message xml:lang="ja">起動セレクターを設定するには認証してください</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>

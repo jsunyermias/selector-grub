@@ -7,6 +7,7 @@ import sys
 from almacen import choice_folder
 from compartido import CHOICE_FILE, format_choice, read_choice
 from generador_menuentries import atomic_write
+from localizacion import helper_args
 from vigilar_menu import SETTINGS
 
 
@@ -30,6 +31,6 @@ def main(args):
 
 if __name__ == "__main__":
     try:
-        main(sys.argv[1:])
+        main(helper_args(sys.argv[1:]))
     except (OSError, ValueError, KeyError) as error:
         sys.exit(str(error))

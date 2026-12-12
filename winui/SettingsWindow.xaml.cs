@@ -1,35 +1,94 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Diagnostics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media.Imaging;
 using SelectorGrub.Model;
+using Windows.Foundation;
 using Windows.Storage.Pickers;
+
+using static SelectorGrub.Localization;
 
 namespace SelectorGrub;
 
-/// <summary>
-/// Ventana «Personalizar entradas»: títulos, iconos, orden y secciones.
-/// Trabaja sobre una copia de las preferencias y solo las escribe al pulsar Guardar.
-/// </summary>
-public sealed partial class EditorWindow : Window
+public sealed record LanguageOption(string Code, string Name, BitmapImage? Flag);
+
+public sealed partial class SettingsWindow : Window
 {
     private readonly Preferences draft;
     private readonly string preferencesPath;
     private readonly Window owner;
+    private readonly bool preview;
     private readonly ObservableCollection<EditorNode> treeRoots = [];
     private readonly Dictionary<string, EditorNode> sections = [];
     private ContentDialog? openDialog;
 
     /// <summary>Se lanza tras guardar, con las preferencias nuevas.</summary>
     public event Action<Preferences>? Saved;
+    public event Action<string?>? SourceRequested;
+    public event Action<string>? ThemeChanged;
 
-    public EditorWindow(Window owner, IReadOnlyList<BootGroup> groups, BootGroup? selected, Preferences preferences, string preferencesPath)
+    public SettingsWindow(Window owner, IReadOnlyList<BootGroup> groups, BootGroup? selected,
+        Preferences preferences, string preferencesPath, string? folder, bool preview)
     {
         this.owner = owner;
+        this.preview = preview;
         this.preferencesPath = preferencesPath;
         draft = preferences.Clone();
         InitializeComponent();
+        Root.Language = Language;
+        Title = Tr("settings");
+        AutomationProperties.SetName(SettingsTabs, Title);
+        BootTab.Text = Tr("boot_options");
+        EntriesTab.Text = Tr("edit_entries");
+        AppearanceTab.Text = Tr("appearance");
+        SourceText.Text = folder ?? Tr("drive_missing");
+        RetryButton.Content = Tr("retry");
+        ChooseFolderButton.Content = Tr("choose_folder");
+        var appearance = AppSettings.Load();
+        LanguageOptions.Header = Tr("language");
+        var languageOptions = Languages.Select(language => new LanguageOption(
+            language.Key, language.Value,
+            new BitmapImage(new Uri(Path.Combine(AppContext.BaseDirectory, "Assets", "banderas", language.Key + ".png")))))
+            .Prepend(new LanguageOption(AppSettings.System, Tr("follow_system"), null))
+            .ToList();
+        LanguageOptions.ItemsSource = languageOptions;
+        LanguageOptions.SelectedValuePath = nameof(LanguageOption.Code);
+        LanguageOptions.SelectedValue = appearance.Language;
+        ThemeOptions.Header = Tr("theme");
+        ThemeOptions.ItemsSource = new Dictionary<string, string>
+        {
+            [AppSettings.System] = Tr("follow_system"),
+            ["light"] = Tr("theme_light"),
+            ["dark"] = Tr("theme_dark"),
+        }.ToList();
+        ThemeOptions.DisplayMemberPath = "Value";
+        ThemeOptions.SelectedValuePath = "Key";
+        ThemeOptions.SelectedValue = appearance.Theme;
+        AppearanceSaveButton.Content = Tr("save");
+        if (preview) SettingsTabs.Items.Remove(BootTab);
+        if (groups.Count == 0)
+        {
+            NoEntriesText.Text = Tr("no_entries");
+            NoEntriesText.Visibility = Visibility.Visible;
+            EntriesTree.Visibility = Visibility.Collapsed;
+            EntriesCommands.Visibility = Visibility.Collapsed;
+            EntriesSaveButton.Visibility = Visibility.Collapsed;
+        }
+        else EntriesPage.Width = 700;
+        EntriesSaveButton.Content = Tr("save");
+        AutomationProperties.SetName(Tree, Tr("boot_entries"));
+        UpButton.Label = Tr("move_up");
+        DownButton.Label = Tr("move_down");
+        ToolTipService.SetToolTip(UpButton, UpButton.Label);
+        ToolTipService.SetToolTip(DownButton, DownButton.Label);
+        EditEntryButton.Label = Tr("edit_entry");
+        InfoButton.Label = Tr("info");
         WindowChrome.Setup(this, AppTitleBar, TitleIcon);
+        WindowChrome.ApplyTheme(this, Root, appearance.Theme);
         Tree.RegisterPropertyChangedCallback(TreeView.SelectedItemProperty, (_, _) => UpdateButtons());
         Tree.ItemInvoked += (_, _) => DispatcherQueue.TryEnqueue(UpdateButtons);
 
@@ -40,7 +99,7 @@ public sealed partial class EditorWindow : Window
             {
                 Kind = NodeKind.Section,
                 Scope = scope,
-                Label = scope == Preferences.Main ? "Principales" : "Secundarias",
+                Label = scope == Preferences.Main ? Tr("primary") : Tr("secondary"),
             };
             sections[scope] = root;
             treeRoots.Add(root);
@@ -64,11 +123,110 @@ public sealed partial class EditorWindow : Window
         Tree.SelectedItem = current;
         UpdateButtons();
 
+        SettingsTabs.SelectedItem = preview ? EntriesTab : BootTab;
         Root.Loaded += (_, _) =>
         {
-            WindowChrome.Fit(this, Body, AppTitleBar.Height, over: owner);
-            Tree.Focus(FocusState.Programmatic);
+            FitCurrentPage(center: true);
+            UpdateTabRegion();
         };
+        SettingsTabs.SizeChanged += (_, _) => UpdateTabRegion();
+        AppTitleBar.SizeChanged += (_, _) => UpdateTabRegion();
+        AppWindow.TitleBar.LayoutMetricsChanged += (_, _) => UpdateTabRegion();
+    }
+
+    private void OnTabChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    {
+        if (sender.SelectedItem is not { } current) return;
+        BootPage.Visibility = current == BootTab ? Visibility.Visible : Visibility.Collapsed;
+        EntriesPage.Visibility = current == EntriesTab ? Visibility.Visible : Visibility.Collapsed;
+        AppearancePage.Visibility = current == AppearanceTab ? Visibility.Visible : Visibility.Collapsed;
+        FitCurrentPage();
+    }
+
+    private void FitCurrentPage(bool center = false)
+    {
+        if (Root.XamlRoot is null || !Root.IsLoaded) return;
+        double inset = AppWindow.TitleBar.RightInset / Root.XamlRoot.RasterizationScale;
+        SettingsTabs.Measure(new Size(double.PositiveInfinity, AppTitleBar.Height));
+        double minWidth = Math.Max(390, SettingsTabs.DesiredSize.Width + inset + 62);
+        WindowChrome.Fit(this, Body, AppTitleBar.Height, over: owner, minWidth: minWidth, keepTop: !center);
+    }
+
+    private void UpdateTabRegion()
+    {
+        if (Root.XamlRoot is null) return;
+        double inset = AppWindow.TitleBar.RightInset / Root.XamlRoot.RasterizationScale;
+        if (AppTitleBar.Padding.Right != inset + 8)
+        {
+            AppTitleBar.Padding = new Thickness(16, 0, inset + 8, 0);
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, UpdateTabRegion);
+            return;
+        }
+        WindowChrome.SetInteractiveTitleControl(this, SettingsTabs);
+    }
+
+    private async void OnSaveAppearance(object sender, RoutedEventArgs e)
+    {
+        if (LanguageOptions.SelectedValue is not string language || ThemeOptions.SelectedValue is not string theme) return;
+        var appearance = new AppSettings(language, theme);
+        try
+        {
+            appearance.Save();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            await ShowError(Tr("preferences_save_failed"), error.Message);
+            return;
+        }
+        WindowChrome.ApplyTheme(this, Root, theme);
+        ThemeChanged?.Invoke(theme);
+        if (ResolveLanguage(appearance.Language) == Language)
+        {
+            Close();
+            return;
+        }
+
+        try
+        {
+            string executable = Environment.ProcessPath ?? throw new InvalidOperationException("Process executable unavailable.");
+            var start = new ProcessStartInfo(executable);
+            var args = Environment.GetCommandLineArgs();
+            int firstArgument = Path.GetFileNameWithoutExtension(executable).Equals("dotnet", StringComparison.OrdinalIgnoreCase) ? 0 : 1;
+            foreach (string argument in args.Skip(firstArgument)) start.ArgumentList.Add(argument);
+            using var restarted = Process.Start(start) ?? throw new InvalidOperationException("Process did not start.");
+        }
+        catch (Exception error) when (error is Win32Exception or InvalidOperationException)
+        {
+            await ShowError(Tr("restart_app_failed"), error.Message);
+            return;
+        }
+        Application.Current.Exit();
+    }
+
+    private void OnRetrySource(object sender, RoutedEventArgs e)
+    {
+        SourceRequested?.Invoke(null);
+        Close();
+    }
+
+    private async void OnChooseFolder(object sender, RoutedEventArgs e)
+    {
+        var picker = new FolderPicker { SuggestedStartLocation = PickerLocationId.ComputerFolder };
+        picker.FileTypeFilter.Add("*");
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, WindowChrome.Handle(this));
+        var picked = await picker.PickSingleFolderAsync();
+        if (picked is null) return;
+        try
+        {
+            Files.CheckFolder(picked.Path);
+        }
+        catch (Exception error)
+        {
+            await ShowError(Tr("invalid_folder"), error.Message);
+            return;
+        }
+        SourceRequested?.Invoke(picked.Path);
+        Close();
     }
 
     private EditorNode? SelectedNode => Tree.SelectedItem as EditorNode;
@@ -96,8 +254,8 @@ public sealed partial class EditorWindow : Window
         DownButton.IsEnabled = entry && index + 1 < node!.Parent!.Children.Count;
         SectionButton.IsEnabled = node?.Kind == NodeKind.Group;
         SectionButton.Label = node?.Kind == NodeKind.Group
-            ? node.Parent!.Scope == Preferences.Main ? "Hacer secundaria" : "Hacer principal"
-            : "Cambiar de sección";
+            ? node.Parent!.Scope == Preferences.Main ? Tr("make_secondary") : Tr("make_primary")
+            : Tr("change_section");
     }
 
     private void ShowNode(EditorNode node)
@@ -149,19 +307,18 @@ public sealed partial class EditorWindow : Window
 
         var title = new TextBox
         {
-            Header = "Título en el selector",
+            Header = Tr("display_title"),
             Text = draft.Title(node.Key) ?? "",
             PlaceholderText = node.Fallback,
         };
         var preview = new Image { Width = 48, Height = 48, Source = Icons.Get(node.Group!.Icon, icon) };
-        var change = new Button { Content = "Cambiar icono…" };
-        var restore = new Button { Content = "Restaurar" };
-        ToolTipService.SetToolTip(restore, "Vuelve al título y al icono originales");
+        var change = new Button { Content = Tr("change_icon") };
+        var restore = new Button { Content = Tr("restore") };
+        ToolTipService.SetToolTip(restore, Tr("restore_hint"));
         var iconRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
         iconRow.Children.Add(new Border
         {
             Width = 64, Height = 64, CornerRadius = new CornerRadius(8), Child = preview,
-            Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["CardBackgroundFillColorSecondaryBrush"],
         });
         var buttons = new StackPanel { Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
         buttons.Children.Add(change);
@@ -171,10 +328,9 @@ public sealed partial class EditorWindow : Window
         body.Children.Add(title);
         body.Children.Add(new TextBlock
         {
-            Text = $"Nombre original en GRUB: {node.Entry!.Title}",
+            Text = $"{Tr("original_title")}: {node.Entry!.Title}",
             TextWrapping = TextWrapping.Wrap,
             Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
-            Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
         });
         body.Children.Add(iconRow);
 
@@ -193,8 +349,8 @@ public sealed partial class EditorWindow : Window
             }
             catch (Exception error)
             {
-                ToolTipService.SetToolTip(change, $"No se pudo abrir la imagen: {error.Message}");
-                change.Content = "No se pudo abrir la imagen";
+                ToolTipService.SetToolTip(change, $"{Tr("image_failed")} {error.Message}");
+                change.Content = Tr("image_failed");
             }
         };
         restore.Click += (_, _) =>
@@ -206,10 +362,10 @@ public sealed partial class EditorWindow : Window
 
         var dialog = new ContentDialog
         {
-            Title = "Editar entrada",
+            Title = Tr("edit_entry"),
             Content = body,
-            PrimaryButtonText = "Aceptar",
-            CloseButtonText = "Cancelar",
+            PrimaryButtonText = Tr("ok"),
+            CloseButtonText = Tr("cancel"),
             DefaultButton = ContentDialogButton.Primary,
         };
         dialog.Opened += (_, _) => title.Focus(FocusState.Programmatic);
@@ -225,24 +381,24 @@ public sealed partial class EditorWindow : Window
         var entry = node.Entry!;
         var rows = new List<(string, string)>
         {
-            ("Título en el selector", draft.Label(node.Key, node.Fallback)),
-            ("Nombre original en GRUB", entry.Title),
-            ("Tipo", entry.Type),
-            ("Identificador en GRUB", entry.Leaf),
+            (Tr("display_title"), draft.Label(node.Key, node.Fallback)),
+            (Tr("original_title"), entry.Title),
+            (Tr("type"), entry.Type),
+            (Tr("grub_id"), entry.Leaf),
         };
-        if (entry.Leaf != entry.Id) rows.Add(("Ruta completa en GRUB", entry.Id));
-        if (entry.Target != entry.Id) rows.Add(("Valor que se guarda", entry.Target));
+        if (entry.Leaf != entry.Id) rows.Add((Tr("grub_path"), entry.Id));
+        if (entry.Target != entry.Id) rows.Add((Tr("stored_value"), entry.Target));
         if (entry.Kernel.Length > 0)
         {
-            rows.Add(("Kernel", entry.Kernel));
-            rows.Add(("Modo", entry.Mode));
+            rows.Add((Tr("kernel"), entry.Kernel));
+            rows.Add((Tr("mode"), entry.Mode));
         }
-        rows.Add(("Icono", draft.IconData(node.Key) is null ? "Predeterminado" : "Personalizado"));
+        rows.Add((Tr("icon"), draft.IconData(node.Key) is null ? Tr("default") : Tr("custom")));
         if (node.Kind == NodeKind.Group && node.Group!.Variants.Count > 1)
         {
             var variants = draft.Sorted(node.Group.Key, node.Group.Variants, v => v.Key)
                 .Select(v => "• " + draft.Label(v.Key, v.Variant)).ToList();
-            rows.Add(($"Variantes ({variants.Count})", string.Join("\n", variants)));
+            rows.Add((Tr("variants", variants.Count), string.Join("\n", variants)));
         }
 
         var list = new StackPanel { Spacing = 12, Width = 420 };
@@ -253,16 +409,15 @@ public sealed partial class EditorWindow : Window
             {
                 Text = caption,
                 Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
-                Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
             });
             row.Children.Add(new TextBlock { Text = value, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
             list.Children.Add(row);
         }
         await ShowDialog(new ContentDialog
         {
-            Title = "Información de la entrada",
+            Title = Tr("entry_info"),
             Content = new ScrollViewer { Content = list, MaxHeight = 420, Padding = new Thickness(0, 0, 12, 0) },
-            CloseButtonText = "Cerrar",
+            CloseButtonText = Tr("close"),
         });
     }
 
@@ -276,27 +431,30 @@ public sealed partial class EditorWindow : Window
         }
         try
         {
-            draft.Save(preferencesPath);
+            if (!preview) draft.Save(preferencesPath);
         }
         catch (Exception error)
         {
-            await ShowDialog(new ContentDialog
-            {
-                Title = "No se pudieron guardar las preferencias",
-                Content = new TextBlock { Text = error.Message, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true },
-                CloseButtonText = "Aceptar",
-            });
+            await ShowError(Tr("preferences_save_failed"), error.Message);
             return;
         }
-        Saved?.Invoke(draft);
+        Saved?.Invoke(draft.Clone());
         Close();
     }
+
+    private Task<ContentDialogResult> ShowError(string title, string message) => ShowDialog(new ContentDialog
+    {
+        Title = title,
+        Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true },
+        CloseButtonText = Tr("ok"),
+    });
 
     /// <summary>WinUI solo permite un ContentDialog abierto a la vez en cada ventana.</summary>
     private async Task<ContentDialogResult> ShowDialog(ContentDialog dialog)
     {
         if (openDialog is not null) return ContentDialogResult.None;
         dialog.XamlRoot = Root.XamlRoot;
+        dialog.RequestedTheme = Root.ActualTheme;
         openDialog = dialog;
         try
         {

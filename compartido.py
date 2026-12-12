@@ -4,6 +4,9 @@ from pathlib import Path
 from shutil import which
 
 
+from localizacion import tr
+
+
 FOLDER_NAME = "selector-grub"
 MARKER_NAME = "selector-grub.volume"
 MARKER_CONTENT = "selector-grub-v2"
@@ -23,15 +26,15 @@ def check_folder(folder):
     for candidate in (folder / FOLDER_NAME, folder):
         if has_marker(candidate) and (candidate / "menuentries.txt").is_file():
             return candidate
-    raise ValueError(f"No se encontraron los datos del selector en {folder}.")
+    raise ValueError(tr("data_missing", folder))
 
 
 def format_choice(target):
     if not target or any(ord(character) < 32 for character in target):
-        raise ValueError("Entrada de arranque no válida.")
+        raise ValueError(tr("invalid_entry"))
     data = ENV_HEADER + f"{ENV_ENTRY}{target}\n".encode("utf-8")
     if len(data) > 1024:
-        raise ValueError("El identificador es demasiado largo para el bloque de GRUB.")
+        raise ValueError(tr("id_too_long"))
     return data.ljust(1024, b"#")
 
 

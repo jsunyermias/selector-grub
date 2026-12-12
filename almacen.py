@@ -10,6 +10,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from compartido import FOLDER_NAME
+from localizacion import tr
 
 
 RUN = Path("/run/selector-grub")
@@ -27,7 +28,7 @@ def command(*args, input_text=None, statuses=(0,)):
     )
     if result.returncode not in statuses:
         detail = (result.stderr or result.stdout or "").strip()
-        raise OSError(f"{args[0]} devolvió {result.returncode}. {detail}".strip())
+        raise OSError(f"{tr('command_failed', args[0], result.returncode)} {detail}".strip())
     return result.stdout or ""
 
 
@@ -73,16 +74,16 @@ def opened(uuid, *, readonly=False):
     Si ya está montado en otro sitio, ese montaje sigue como estaba.
     """
     if not FAT_UUID.fullmatch(uuid):
-        raise ValueError("El identificador de la unidad no es válido.")
+        raise ValueError(tr("invalid_drive_id"))
     if not is_connected(uuid):
-        raise ValueError("No se encuentra la unidad del selector. Si usas un pendrive, conéctalo y vuelve a intentarlo.")
+        raise ValueError(tr("drive_reconnect"))
     RUN.mkdir(mode=0o700, parents=True, exist_ok=True)
     point = Path(tempfile.mkdtemp(prefix="volumen-", dir=RUN))
     options = "nosuid,nodev,noexec,umask=0077"
     device = BY_UUID / uuid.upper()
     try:
         if uuid.upper() not in {item["uuid"] for item in data_volumes()}:
-            raise ValueError("La unidad no es una partición FAT de datos. No se ha tocado.")
+            raise ValueError(tr("invalid_fat"))
         try:
             command("mount", "-t", "vfat", "-o", f"{'ro' if readonly else 'rw'},{options}", device, point)
         except OSError:
@@ -92,7 +93,7 @@ def opened(uuid, *, readonly=False):
             command("mount", "-t", "vfat", "-o", f"rw,{options}", device, point)
         try:
             if not readonly and os.statvfs(point).f_flag & os.ST_RDONLY:
-                raise ValueError("La unidad está protegida contra escritura.")
+                raise ValueError(tr("write_protected"))
             yield point
         finally:
             if not readonly:
@@ -109,5 +110,5 @@ def choice_folder(uuid, *, create=False, readonly=False):
         if create:
             folder.mkdir(exist_ok=True)
         elif not folder.is_dir():
-            raise ValueError("La unidad ya no contiene los datos del selector. Abre Ajustes y vuelve a activarlo.")
+            raise ValueError(tr("drive_data_missing"))
         yield folder

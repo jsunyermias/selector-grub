@@ -16,7 +16,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\selector.ico</ApplicationIcon>
-    <Product>Selector de arranque GRUB</Product>
+    <Product>GRUB Boot Selector</Product>
     <Version>2.0.0</Version>
   </PropertyGroup>
 
@@ -26,8 +26,21 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="..\locales\*.json" LogicalName="locales.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Content Include="Assets\iconos\*.png;Assets\iconos\LICENSE;Assets\selector.ico">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="..\banderas\*.png;..\banderas\LICENSE">
+      <Link>Assets\banderas\%(Filename)%(Extension)</Link>
+      <TargetPath>Assets\banderas\%(Filename)%(Extension)</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>
   </ItemGroup>
 

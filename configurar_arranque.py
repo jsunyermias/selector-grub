@@ -12,6 +12,7 @@ import adaptadores_inicio as startup
 from almacen import RUN, choice_folder, command, data_volumes, is_connected
 from compartido import CHOICE_FILE, MARKER_CONTENT, MARKER_NAME
 from generador_menuentries import atomic_write, grub_config_path, integration_script, update_menu
+from localizacion import helper_args, tr
 from vigilar_menu import SETTINGS, STAMP
 
 
@@ -28,7 +29,7 @@ def grub_tools():
     maker = shutil.which("grub-mkconfig") or shutil.which("grub2-mkconfig")
     checker = shutil.which("grub-script-check") or shutil.which("grub2-script-check")
     if not maker or not checker or not HOOK.parent.is_dir():
-        raise ValueError("Este Linux no usa GRUB 2 o le faltan sus herramientas.")
+        raise ValueError(tr("grub_tools_missing"))
     return maker, checker
 
 
@@ -39,7 +40,7 @@ def check_other_hooks(directory=HOOK.parent):
         script = path.read_text(encoding="utf-8", errors="replace")
         if "current.txt" in script and "default_entry" in script or "selector-grub.env" in script:
             raise ValueError(
-                f"{path} es de una versión anterior del selector. Desactívalo con este comando y vuelve a intentarlo:\n\n"
+                tr("old_hook", path) + "\n\n"
                 f"sudo chmod -x {path}"
             )
 
@@ -81,7 +82,7 @@ def activate(uuid):
 
     uuid = uuid.upper()
     if uuid not in {item["uuid"] for item in data_volumes()}:
-        raise ValueError("No se encuentra ese pendrive o su formato no es FAT32.")
+        raise ValueError(tr("drive_invalid_format"))
     previous_hook = HOOK.read_text(encoding="utf-8") if HOOK.exists() else None
     try:
         with choice_folder(uuid, create=True) as folder:
@@ -119,14 +120,14 @@ def deactivate():
         try:
             remove_data(settings["uuid"])
         except (OSError, ValueError) as error:
-            print(f"GRUB ya está como antes, pero quedan archivos en la unidad. {error}", file=sys.stderr)
+            print(f"{tr('restore_incomplete')} {error}", file=sys.stderr)
     SETTINGS.unlink()
     STAMP.unlink(missing_ok=True)
 
 
 def main(args):
     if os.geteuid() != 0:
-        raise ValueError("Se necesitan permisos de administrador.")
+        raise ValueError(tr("admin_required"))
     RUN.mkdir(mode=0o700, parents=True, exist_ok=True)
     if len(args) == 2 and args[0] == "activar":
         activate(args[1])
@@ -138,6 +139,6 @@ def main(args):
 
 if __name__ == "__main__":
     try:
-        main(sys.argv[1:])
+        main(helper_args(sys.argv[1:]))
     except (OSError, ValueError, KeyError) as error:
         sys.exit(str(error))

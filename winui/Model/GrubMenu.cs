@@ -2,6 +2,8 @@ using System.Collections.Specialized;
 using System.Text;
 using System.Text.RegularExpressions;
 
+using static SelectorGrub.Localization;
+
 namespace SelectorGrub.Model;
 
 public sealed class BootEntry
@@ -91,16 +93,17 @@ public static partial class GrubMenu
         string icon = "equipo";
         string[] identity = ["entry", id];
         bool simple = SimpleLeaf().IsMatch(leaf);
-        if (simple) variant = "Arranque normal";
+        if (simple) variant = Tr("normal_boot");
 
         var kernelMatch = KernelLeaf().Match(leaf);
         if (kernelMatch.Success)
         {
             kernel = kernelMatch.Groups[2].Value;
-            mode = kernelMatch.Groups[3].Value == "recovery" ? "Recuperación" : "Normal";
+            bool recovery = kernelMatch.Groups[3].Value == "recovery";
+            mode = Tr(recovery ? "recovery" : "normal");
             identity = ["linux", .. path[..^1], kernelMatch.Groups[1].Value, kernelMatch.Groups[4].Value];
             variant = $"Linux {kernel}";
-            if (mode == "Recuperación") variant += " · Recuperación";
+            if (recovery) variant += $" · {mode}";
         }
         for (int i = 0; i < path.Length; i++)
         {
@@ -130,7 +133,7 @@ public static partial class GrubMenu
                 label = "Memtest";
                 if (leaf.StartsWith("memtest", StringComparison.OrdinalIgnoreCase)) identity = ["memtest", .. path[..^1]];
                 var memtest = MemtestTitle().Match(title);
-                if (memtest.Success) variant = memtest.Groups[1].Value.Replace("serial console", "consola serie");
+                if (memtest.Success) variant = memtest.Groups[1].Value.Replace("serial console", Tr("serial_console"));
                 break;
         }
 
@@ -149,8 +152,9 @@ public static partial class GrubMenu
         if (!string.IsNullOrEmpty(kernelVersion))
         {
             kernel = kernelVersion;
-            mode = bootMode == "recovery" ? "Recuperación" : "Normal";
-            variant = mode == "Recuperación" ? $"Linux {kernel} · Recuperación" : $"Linux {kernel}";
+            bool recovery = bootMode == "recovery";
+            mode = Tr(recovery ? "recovery" : "normal");
+            variant = recovery ? $"Linux {kernel} · {mode}" : $"Linux {kernel}";
         }
 
         return new BootEntry

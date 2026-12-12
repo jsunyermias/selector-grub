@@ -2,6 +2,8 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
+using static SelectorGrub.Localization;
+
 namespace SelectorGrub.Model;
 
 /// <summary>
@@ -30,7 +32,7 @@ public sealed class Preferences
     {
         if (!File.Exists(path)) return new Preferences(new JsonObject());
         var node = JsonNode.Parse(File.ReadAllText(path, GrubMenu.Utf8));
-        if (node is not JsonObject obj) throw new InvalidDataException($"Preferencias no válidas en {path}.");
+        if (node is not JsonObject obj) throw new InvalidDataException(Tr("preferences_invalid", path));
         return new Preferences(obj);
     }
 

@@ -33,8 +33,8 @@ public sealed partial class MainWindow
                 await Capture.SavePopups(Root, Path.Combine(folder, "2-variantes.png"));
                 Capture.ClosePopups(Root);
 
-                OnOpenEditor(this, new RoutedEventArgs());
-                var window = editor!;
+                OnOpenSettings(this, new RoutedEventArgs());
+                var window = settings!;
                 var closed = new TaskCompletionSource();
                 window.Closed += (_, _) => closed.TrySetResult();
                 await window.RunCaptureAsync(folder, kubuntu.Group);
@@ -53,11 +53,12 @@ public sealed partial class MainWindow
     }
 }
 
-public sealed partial class EditorWindow
+public sealed partial class SettingsWindow
 {
     public async Task RunCaptureAsync(string folder, BootGroup kubuntu)
     {
         Root.Background = (Brush)Application.Current.Resources["SolidBackgroundFillColorBaseBrush"];
+        SettingsTabs.SelectedItem = EntriesTab;
         await Task.Delay(1200);
         File.WriteAllText(Path.Combine(folder, "editor-ventana.txt"),
             $"tamaño={AppWindow.Size.Width}x{AppWindow.Size.Height} posición={AppWindow.Position.X},{AppWindow.Position.Y}\n" +

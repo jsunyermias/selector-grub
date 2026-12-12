@@ -6,7 +6,9 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+import localizacion as locale
 from compartido import CHOICE_FILE, check_folder, format_choice, read_choice
+from localizacion import tr
 
 
 HELPERS = Path("/usr/lib/selector-grub")
@@ -15,8 +17,8 @@ CANCELLED = 126
 
 def helper_error(code, stderr):
     if code == CANCELLED:
-        return "Se canceló la petición de permiso."
-    return stderr.strip() or "No se pudo obtener permiso para continuar."
+        return tr("permission_cancelled")
+    return stderr.strip() or tr("permission_failed")
 
 
 class HelperStore:
@@ -24,7 +26,7 @@ class HelperStore:
 
     def run(self, *args):
         result = subprocess.run(
-            ["pkexec", str(HELPERS / "elegir_arranque.py"), *args], capture_output=True, text=True, encoding="utf-8",
+            ["pkexec", str(HELPERS / "elegir_arranque.py"), "--language", locale.language, *args], capture_output=True, text=True, encoding="utf-8",
         )
         if result.returncode:
             raise OSError(helper_error(result.returncode, result.stderr))

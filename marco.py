@@ -2,68 +2,102 @@
 
 from pathlib import Path
 
-from PyQt6.QtCore import QSize, Qt
-from PyQt6.QtGui import QIcon
+from PyQt6.QtCore import QLineF, QRectF, QSize, Qt
+from PyQt6.QtGui import QColor, QLinearGradient, QPainter, QPen
 from PyQt6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QToolButton, QVBoxLayout, QWidget
+
+from apariencia import foreground_icon
+from estilos import theme_colors
+from localizacion import tr
 
 
 ICONS = Path(__file__).resolve().parent / "iconos"
 
 
-def window_shell(window, *, edit=None, settings=None):
+TITLE_HEIGHT = 36
+CORNER_RADIUS = 12
+
+
+def window_shell(window, *, settings=None, title_content=None):
     window.setWindowFlag(Qt.WindowType.FramelessWindowHint)
-    layout = QVBoxLayout(window)
-    layout.setContentsMargins(0, 0, 0, 0)
+    window.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+    window.setProperty("roundedFrame", True)
+    outer = QVBoxLayout(window)
+    outer.setContentsMargins(0, 0, 0, 0)
+    frame = WindowFrame(window)
+    outer.addWidget(frame)
+    layout = QVBoxLayout(frame)
+    layout.setContentsMargins(1, 1, 1, CORNER_RADIUS - 4)
     layout.setSpacing(0)
-    layout.addWidget(TitleBar(window, edit, settings))
+    layout.addWidget(TitleBar(window, settings, title_content))
     return layout
 
 
+class WindowFrame(QWidget):
+    def paintEvent(self, event):
+        colors = theme_colors()
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        bounds = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        body_top = TITLE_HEIGHT + 1
+        fill = QLinearGradient(0, body_top - 0.5, 0, body_top + 0.5)
+        fill.setColorAt(0, QColor(colors["surface"]))
+        fill.setColorAt(1, QColor(colors["canvas"]))
+        border = QPen(QColor(colors["divider"]))
+        painter.setBrush(fill)
+        painter.setPen(border)
+        painter.drawRoundedRect(bounds, CORNER_RADIUS, CORNER_RADIUS)
+        painter.drawLine(QLineF(bounds.left() + 0.5, body_top + 0.5, bounds.right() - 0.5, body_top + 0.5))
+        painter.end()
+
+
+class TitleIcon(QLabel):
+    def __init__(self):
+        super().__init__()
+        self.setFixedSize(24, 24)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.icon = foreground_icon(ICONS / "selector.svg")
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        self.icon.paint(painter, self.rect().adjusted(2, 2, -2, -2))
+        painter.end()
+
+
 class TitleBar(QWidget):
-    def __init__(self, window, edit=None, settings=None):
+    def __init__(self, window, settings, title_content):
         super().__init__(window)
         self.drag_offset = None
-        self.setFixedHeight(32)
-        self.setStyleSheet("""
-            QLabel#windowTitle { color: #dedcdc; font-size: 12px; }
-            QToolButton#titleButton { background: transparent; border: none; border-radius: 4px; }
-            QToolButton#titleButton:hover, QToolButton#titleButton:focus { background: #535050; }
-        """)
+        self.setFixedHeight(TITLE_HEIGHT)
         layout = QGridLayout(self)
         layout.setContentsMargins(8, 0, 8, 0)
         layout.setHorizontalSpacing(0)
         left = QHBoxLayout()
         left.setSpacing(3)
-        app_icon = QLabel()
-        icon = window.windowIcon()
-        if icon.isNull():
-            icon = QIcon(str(ICONS / "selector.svg"))
-        app_icon.setPixmap(icon.pixmap(18))
-        app_icon.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        left.addWidget(app_icon)
-        if edit is not None:
-            left.addWidget(self.make_button("Personalizar entradas", "lapiz.svg", edit))
+        left.addWidget(TitleIcon())
         if settings is not None:
-            left.addWidget(self.make_button("Ajustes", "ajustes.svg", settings))
+            left.addWidget(self.make_button(tr("settings"), "ajustes.svg", settings))
         layout.addLayout(left, 0, 0, Qt.AlignmentFlag.AlignLeft)
 
-        title = QLabel(window.windowTitle())
-        title.setObjectName("windowTitle")
-        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        title.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        layout.addWidget(title, 0, 1)
-        close = self.make_button("Cerrar", "cerrar.svg", window.reject)
+        if title_content is None:
+            title_content = QLabel(window.windowTitle())
+            title_content.setObjectName("windowTitle")
+            title_content.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            title_content.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        layout.addWidget(title_content, 0, 1, Qt.AlignmentFlag.AlignHCenter)
+        close = self.make_button(tr("close"), "cerrar.svg", window.reject)
         layout.addWidget(close, 0, 2, Qt.AlignmentFlag.AlignRight)
-        layout.setColumnMinimumWidth(0, 45)
-        layout.setColumnMinimumWidth(2, 45)
+        side_width = max(45, left.sizeHint().width())
+        layout.setColumnMinimumWidth(0, side_width)
+        layout.setColumnMinimumWidth(2, side_width)
 
     def make_button(self, name, filename, callback):
         button = QToolButton()
         button.setObjectName("titleButton")
         button.setAccessibleName(name)
         button.setToolTip(name)
-        button.setIcon(QIcon(str(ICONS / filename)))
-        button.setIconSize(QSize(16, 16))
+        button.setIcon(foreground_icon(ICONS / filename))
+        button.setIconSize(QSize(18, 18))
         button.setFixedSize(24, 24)
         button.clicked.connect(callback)
         return button

@@ -2,6 +2,8 @@ using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 
+using static SelectorGrub.Localization;
+
 namespace SelectorGrub.Model;
 
 /// <summary>Bloque de entorno que GRUB lee al arrancar.</summary>
@@ -27,10 +29,10 @@ public static partial class Choice
     public static string Format(string target)
     {
         if (string.IsNullOrEmpty(target) || Control().IsMatch(target))
-            throw new ArgumentException("Entrada de arranque no válida.");
+            throw new ArgumentException(Tr("invalid_entry"));
         string contents = $"{Header}{Prefix}{target}\n";
         int padding = 1024 - GrubMenu.Utf8.GetByteCount(contents);
-        if (padding < 0) throw new ArgumentException("El identificador es demasiado largo para GRUB.");
+        if (padding < 0) throw new ArgumentException(Tr("id_too_long"));
         return contents + new string('#', padding);
     }
 
@@ -100,7 +102,7 @@ public static partial class Files
     public static string CheckFolder(string folder)
     {
         string found = DataFolder(folder)
-            ?? throw new FileNotFoundException($"No se encontraron los datos del selector en {folder}.");
+            ?? throw new FileNotFoundException(Tr("data_missing", folder));
         return Path.GetFullPath(found);
     }
 }

@@ -15,11 +15,11 @@ case ${1-} in
         rm -rf -- "$app"
         rm -f -- /usr/share/applications/selector-grub.desktop /usr/share/polkit-1/actions/org.selectorgrub.policy \
             /usr/share/icons/hicolor/scalable/apps/selector-grub.svg
-        printf '%s\n' 'Selector desinstalado. El arranque vuelve a ser el de antes.'
+        printf '%s\n' 'Selector GRUB was uninstalled and the previous boot behavior was restored.'
         exit
         ;;
     '') ;;
-    *) printf '%s\n' 'Uso: bash instalar.sh [--desinstalar]' >&2; exit 2 ;;
+    *) printf '%s\n' 'Usage: bash instalar.sh [--desinstalar]' >&2; exit 2 ;;
 esac
 if command -v apt-get >/dev/null; then
     svg=libqt6svg6
@@ -32,10 +32,10 @@ elif command -v pacman >/dev/null; then
 elif command -v zypper >/dev/null; then
     zypper --non-interactive install python3-PyQt6 qt6-svg-imageformats polkit
 else
-    printf '%s\n' 'Instala PyQt6, el soporte SVG de Qt 6 y polkit con tu gestor de paquetes.' >&2
+    printf '%s\n' 'Install PyQt6, Qt 6 SVG support and polkit with your package manager.' >&2
 fi
 bash "$here/paquetes/copiar.sh"
 if [[ -f /etc/systemd/system/selector-grub-menu.service ]]; then
     systemctl restart selector-grub-menu
 fi
-printf '%s\n' 'Listo. Abre «Elegir opción de arranque» en el menú de aplicaciones.'
+printf '%s\n' 'Open Choose boot system from your application menu.'

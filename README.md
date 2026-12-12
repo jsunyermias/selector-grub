@@ -1,59 +1,43 @@
 # Selector GRUB
 
-¿Tienes Linux y Windows en el mismo ordenador? Con este programa eliges cuál arranca la próxima vez, desde cualquiera de los dos, con un clic.
+[Leer en español](README.es.md)
 
-![Ventana para elegir el sistema](capturas/selector.png)
+Choose which operating system starts next from either Linux or Windows. The selection is stored on a FAT32 data partition on an internal or external drive.
 
-## Qué necesitas
+![Boot selector window](capturas/selector.png)
 
-Un pendrive en formato FAT32 que puedas dejar siempre conectado. Sirve uno viejo y pequeño, y no se borra lo que tenga.
+## Install
 
-## Instalar
+1. Set aside an existing FAT32 data partition on a storage drive or create one with your partitioning tool.
+2. On Linux, download and install **selector-grub.deb** from [Releases](https://github.com/jsunyermias/selector-grub/releases/latest). Open **Choose boot system** from your application menu, select the partition and click **Use this partition**.
+3. On Windows, download and run **Instalar-SelectorGRUB.exe** from the same release. Open **Selector GRUB**, choose a system and click **Save and restart**. The selection stays in effect until you change it.
 
-### 1. En Linux
+On Fedora, Arch and other Linux distributions, download the source and run `bash instalar.sh`. Use `bash instalar.sh --desinstalar` to remove it.
 
-1. Conecta el pendrive.
-2. Descarga **selector-grub.deb** de [Releases](https://github.com/jsunyermias/selector-grub/releases/latest) y ábrelo con doble clic para instalarlo.
-3. Abre **Elegir opción de arranque** en el menú de aplicaciones, elige el pendrive y pulsa **Activar**.
+## Languages
 
-![Ventana para elegir el pendrive](capturas/preparar.png)
+Open **Settings → Appearance** using the gear in the title bar. Language and theme both follow the system by default. The app uses English if none of the system’s preferred languages is available. Choose **Light**, **Dark**, or **Follow system** for the theme. Saving a language change automatically reopens the app. Saving other appearance settings closes Settings. Available languages are English, Spanish, Catalan, French, German, Italian, Brazilian Portuguese, Dutch, Polish and Japanese. The Windows installer has its own language selector.
 
-### 2. En Windows
+## Troubleshooting
 
-1. Descarga **Instalar-SelectorGRUB.exe** de [Releases](https://github.com/jsunyermias/selector-grub/releases/latest) y ábrelo.
-2. Si Windows muestra «Windows protegió su PC», pulsa **Más información** y **Ejecutar de todas formas**. Aparece porque el instalador no tiene una firma de pago.
+- **The USB drive is unplugged.** GRUB uses its usual boot option. Plug the drive back in to apply your saved choice again.
+- **The drive is missing from the selector.** Check that it uses FAT32. The app creates a small folder named `selector-grub` and leaves your existing files intact. Formatting a USB drive erases its contents.
+- **The saved choice has no effect.** Try another USB port or disable Fast Boot in the firmware settings so the drive is available when GRUB starts.
+- **An operating system is missing.** Check whether it appears in the GRUB menu. If you have several Linux installations, install the selector on the one that provides that menu.
+- **Restore the previous boot behavior.** Open **Settings → Boot options** in the Linux selector and click **Deactivate**, or uninstall the app.
 
-Ya está. Abre **Elegir opción de arranque**, elige un sistema y pulsa **Guardar y reiniciar**. La elección se mantiene hasta que la cambies.
+## Development
 
-## Preguntas
+- Preview the Linux app with `python3 selector.py --preview`.
+- Run tests with `python3 -m unittest discover -s tests` after installing the GRUB tools.
+- Build the Linux package with `bash paquetes/crear-deb.sh 1.0.0`.
+- See [the Windows build instructions](winui/LEEME.txt). The installer requires Inno Setup 6.5 or later.
+- Add or edit translations in [locales](locales). Both apps use `en.json` for missing translations and require matching numbered format placeholders in each language.
 
-**¿Y si quito el pendrive?** El ordenador arranca como siempre, con la opción normal de GRUB. Cuando lo vuelvas a conectar, se aplicará lo que tenga guardado.
+Pushing a version tag such as `v1.0.0` creates a draft release with both installers.
 
-**¿Toca mis particiones?** No crea, reduce ni formatea ninguna, y no usa la partición EFI. En el pendrive añade una carpeta llamada `selector-grub`.
+## License
 
-**No aparece mi pendrive.** Tiene que estar en FAT32. Los que vienen en exFAT o NTFS no sirven. Formatearlo borra su contenido.
+[GPL-3.0](LICENSE). The [Papirus icons](https://github.com/PapirusDevelopmentTeam/papirus-icon-theme) retain [their original license](iconos/LICENSE).
 
-**Guardo la elección, pero el ordenador no hace caso.** Algunos ordenadores no encienden los USB a tiempo. Desactiva «Fast Boot» en la BIOS o prueba otro puerto USB.
-
-**No aparece Windows.** El programa muestra lo mismo que el menú de GRUB. Si Windows tampoco sale ahí, primero hay que añadirlo a GRUB.
-
-**Tengo varios Linux.** Instálalo en el Linux cuyo menú de GRUB ves al encender.
-
-**¿Cómo lo quito?** Abre el selector en Linux, pulsa el engranaje y **Desactivar**, o desinstala el programa. El arranque vuelve a ser el de antes.
-
-## Fedora, Arch y otros Linux
-
-Descarga el código, ábrelo en una terminal y ejecuta `bash instalar.sh`. Para quitarlo, `bash instalar.sh --desinstalar`. Esta vía está menos probada que el `.deb`.
-
-## Para desarrollar
-
-- Ventana de prueba en Linux: `python3 selector.py --vista-previa`
-- Tests: `python3 -m unittest discover -s tests`, con las utilidades de GRUB instaladas
-- Paquete de Linux: `bash paquetes/crear-deb.sh 1.0.0`
-- App de Windows: [winui/LEEME.txt](winui/LEEME.txt)
-
-Al subir una etiqueta como `v1.0.0`, GitHub crea los dos instaladores en una versión en borrador.
-
-## Licencia
-
-[GPL-3.0](LICENSE). Los iconos son de [Papirus](https://github.com/PapirusDevelopmentTeam/papirus-icon-theme) y conservan [su licencia](iconos/LICENSE).
+The [language flags](banderas) come from [flag-icons](https://github.com/lipis/flag-icons) and use the [MIT license](banderas/LICENSE).

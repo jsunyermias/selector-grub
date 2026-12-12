@@ -23,16 +23,39 @@ OutputBaseFilename=Instalar-SelectorGRUB
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+LanguageDetectionMethod=none
+UsePreviousLanguage=no
 
 [Languages]
+Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
+Name: "ca"; MessagesFile: "compiler:Languages\Catalan.isl"
+Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
+Name: "de"; MessagesFile: "compiler:Languages\German.isl"
+Name: "it"; MessagesFile: "compiler:Languages\Italian.isl"
+Name: "ptbr"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
+Name: "nl"; MessagesFile: "compiler:Languages\Dutch.isl"
+Name: "pl"; MessagesFile: "compiler:Languages\Polish.isl"
+Name: "ja"; MessagesFile: "compiler:Languages\Japanese.isl"
+
+[CustomMessages]
+en.LaunchSelector=Open the selector
+es.LaunchSelector=Abrir el selector
+ca.LaunchSelector=Obre el selector
+fr.LaunchSelector=Ouvrir le sélecteur
+de.LaunchSelector=Startauswahl öffnen
+it.LaunchSelector=Apri il selettore
+ptbr.LaunchSelector=Abrir o seletor
+nl.LaunchSelector=Opstartkiezer openen
+pl.LaunchSelector=Otwórz wybór systemu
+ja.LaunchSelector=セレクターを開く
 
 [Files]
 Source: "..\winui\publish\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [Icons]
-Name: "{autoprograms}\Elegir opción de arranque"; Filename: "{app}\SelectorGRUB.exe"
-Name: "{autodesktop}\Elegir opción de arranque"; Filename: "{app}\SelectorGRUB.exe"
+Name: "{autoprograms}\Selector GRUB"; Filename: "{app}\SelectorGRUB.exe"
+Name: "{autodesktop}\Selector GRUB"; Filename: "{app}\SelectorGRUB.exe"
 
 [Run]
-Filename: "{app}\SelectorGRUB.exe"; Description: "Abrir el selector"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\SelectorGRUB.exe"; Description: "{cm:LaunchSelector}"; Flags: nowait postinstall skipifsilent

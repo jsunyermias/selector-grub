@@ -10,8 +10,8 @@ from dataclasses import dataclass, replace
 from math import isqrt
 from pathlib import Path
 
-from PyQt6.QtCore import QEvent, QLineF, QPoint, QProcess, QSize, Qt
-from PyQt6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
+from PyQt6.QtCore import QEvent, QPoint, QProcess, QSize, Qt
+from PyQt6.QtGui import QIcon, QPixmap
 from PyQt6.QtWidgets import (
     QApplication,
     QButtonGroup,
@@ -28,14 +28,15 @@ from PyQt6.QtWidgets import (
 )
 
 from ajustes import SettingsDialog, is_active
+from apariencia import foreground_icon, prepare_appearance
 from compartido import reboot_command
 from datos import FolderStore, HelperStore
+from localizacion import tr
 from marco import window_shell
 from personalizacion import EditableEntry, EntryEditor, Preferences, config_path
 
 
 ICONS = Path(__file__).resolve().parent / "iconos"
-APP_TITLE = "Selector de arranque GRUB"
 PRIMARY_WIDTH = 152
 PRIMARY_HEIGHT = 128
 PRIMARY_MARGIN = 8
@@ -50,55 +51,6 @@ ARROW_KEYS = {
 }
 LINUX_SYSTEM = re.compile(r"((?:osprober-)?gnulinux)-(simple|advanced)-(.+)")
 LINUX_KERNEL = re.compile(r"((?:osprober-)?gnulinux)-(.+)-(advanced|recovery)-(.+)")
-STYLE = """
-/* Fondo de la decoración activa de YaruKdeDark3. */
-QDialog { background: #312f2f; color: #eef4ff; }
-QScrollArea#entries, QWidget#tiles { background: transparent; border: none; }
-QToolButton, QPushButton#compact {
-    font-size: 15px; font-weight: 600; color: #e2eaf7;
-    background: #1c273a; border: 1px solid #38465b;
-    border-radius: 15px;
-}
-QPushButton#compact { font-size: 12px; border-radius: 8px; padding: 0 6px; }
-QToolButton:hover, QPushButton#compact:hover { background: #263550; }
-QToolButton:focus:!checked, QPushButton#compact:focus:!checked { border: 2px solid #9badc5; }
-QToolButton:checked, QPushButton#compact:checked {
-    background: #203956; color: #ffffff; border: 2px solid #7ac8ff;
-}
-QScrollBar:horizontal {
-    background: #242222; height: 8px; border: none; border-radius: 4px;
-}
-QScrollBar:vertical {
-    background: #242222; width: 8px; border: none; border-radius: 4px;
-}
-QScrollBar::handle:horizontal {
-    background: #777172; min-width: 28px; border-radius: 4px;
-}
-QScrollBar::handle:vertical {
-    background: #777172; min-height: 28px; border-radius: 4px;
-}
-QScrollBar::handle:hover { background: #a29a9b; }
-QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
-QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; }
-QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
-QMenu {
-    background: #1c273a; color: #eef4ff; border: 1px solid #53627a;
-    border-radius: 8px; padding: 5px;
-}
-QMenu::item { padding: 8px 20px 8px 27px; border-radius: 4px; }
-QMenu::item:selected { background: #355575; color: #ffffff; }
-QPushButton#save, QPushButton#restart {
-    border: 2px solid transparent; border-radius: 22px; padding: 0 6px;
-    font-size: 12px; font-weight: 600;
-}
-QPushButton#save { background: #8ad3ff; color: #101b2b; }
-QPushButton#save:hover { background: #b1e2ff; }
-QPushButton#save:pressed { background: #65b8ed; }
-QPushButton#restart { background: #a4303f; color: #ffffff; }
-QPushButton#restart:hover { background: #b43b4b; }
-QPushButton#restart:pressed { background: #872634; }
-QPushButton#save:focus, QPushButton#restart:focus { border-color: #f4f7ff; }
-"""
 
 
 @dataclass(frozen=True)
@@ -168,35 +120,35 @@ class Entry:
     @property
     def variant_label(self):
         if self.kernel:
-            suffix = " · Recuperación" if self.mode == "recovery" else ""
+            suffix = f" · {tr('recovery')}" if self.mode == "recovery" else ""
             return f"Linux {self.kernel}{suffix}"
         system = LINUX_SYSTEM.fullmatch(self.leaf_id)
         if system and system[2] == "simple":
-            return "Arranque normal"
+            return tr("normal_boot")
         kernel = LINUX_KERNEL.fullmatch(self.leaf_id)
         if kernel:
             _, version, mode, _ = kernel.groups()
             if mode == "recovery":
-                return f"Linux {version} · Recuperación"
+                return f"Linux {version} · {tr('recovery')}"
             return f"Linux {version}"
         if self.os == "Memtest" and self.title.startswith("Memory test (") and self.title.endswith(")"):
             variant = self.title.removeprefix("Memory test (")[:-1]
-            return variant.replace("serial console", "consola serie")
+            return variant.replace("serial console", tr("serial_console"))
         return self.title
 
     @property
     def details(self):
-        fields = [("Tipo", self.os), ("Identificador en GRUB", self.leaf_id)]
+        fields = [(tr("type"), self.os), (tr("grub_id"), self.leaf_id)]
         if self.id != self.leaf_id:
-            fields.append(("Ruta completa en GRUB", self.id))
+            fields.append((tr("grub_path"), self.id))
         if self.target != self.id:
-            fields.append(("Valor que se guarda", self.target))
+            fields.append((tr("stored_value"), self.target))
         kernel = LINUX_KERNEL.fullmatch(self.leaf_id)
-        if self.kernel:
-            fields.extend((("Kernel", self.kernel), ("Modo", "Recuperación" if self.mode == "recovery" else "Normal")))
-        elif kernel:
+        version, mode = self.kernel, self.mode
+        if not version and kernel:
             _, version, mode, _ = kernel.groups()
-            fields.extend((("Kernel", version), ("Modo", "Recuperación" if mode == "recovery" else "Normal")))
+        if version:
+            fields.extend(((tr("kernel"), version), (tr("mode"), tr("recovery" if mode == "recovery" else "normal"))))
         return tuple(fields)
 
 
@@ -234,23 +186,8 @@ def read_entries(text):
                     entries.append(Entry(**fields))
                 fields = {}
     if not entries:
-        raise ValueError("La lista de sistemas está vacía. Abre Ajustes y vuelve a activar el selector.")
+        raise ValueError(tr("empty_menu"))
     return entries
-
-
-def check_icon():
-    pixmap = QPixmap(48, 48)
-    pixmap.setDevicePixelRatio(2)
-    pixmap.fill(Qt.GlobalColor.transparent)
-    painter = QPainter(pixmap)
-    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-    pen = QPen(QColor("#101b2b"))
-    pen.setWidthF(2.5)
-    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-    painter.setPen(pen)
-    painter.drawLines(QLineF(5.5, 12, 10, 16.5), QLineF(10, 16.5, 18.5, 7.5))
-    painter.end()
-    return QIcon(pixmap)
 
 
 def group_id(group):
@@ -266,7 +203,8 @@ def variant_id(group_key, entry):
 
 
 def entry_icon(entry):
-    icon = QIcon(str(ICONS / f"{entry.icon_name}.svg"))
+    path = ICONS / f"{entry.icon_name}.svg"
+    icon = foreground_icon(path) if entry.icon_name == "firmware" else QIcon(str(path))
     if entry.icon_name == "windows":
         windows_png = QPixmap(str(ICONS / "windows.png"))
         if not windows_png.isNull():
@@ -282,17 +220,14 @@ class BootSelector(QDialog):
         self.preferences = Preferences(preferences_path if preferences_path is not None else config_path())
         self.chosen = [0] * len(self.groups)
         self.store = store
-        self.wants_settings = False
+        self.reload_entries = False
         self.preview = preview
-        self.setWindowTitle(f"Vista previa · {APP_TITLE}" if preview else APP_TITLE)
-        self.setAccessibleName(APP_TITLE)
+        title = tr("app_title")
+        self.setWindowTitle(tr("preview", title) if preview else title)
+        self.setAccessibleName(title)
         self.setWindowIcon(QIcon.fromTheme("system-reboot", QIcon(str(ICONS / "selector.svg"))))
-        self.setStyleSheet(STYLE)
 
-        self.shell = window_shell(
-            self, edit=None if preview else self.edit_entries,
-            settings=self.open_settings if isinstance(store, HelperStore) else None,
-        )
+        self.shell = window_shell(self, settings=self.open_settings)
         self.body = None
         self.variant_menu = QMenu(self)
         self.variant_menu.triggered.connect(self.choose_variant)
@@ -345,10 +280,10 @@ class BootSelector(QDialog):
         compact = self.preferences.ordered("secondary", secondary, self.group_ids.__getitem__)
         layout.setContentsMargins(20, 14 if compact else 6, 20, 14)
         primary = self.build_primary_grid(main, bool(compact)) if main else None
-        save = self.make_action("save", "Guardar", check_icon())
+        save = self.make_action("save", tr("save"), foreground_icon(ICONS / "aceptar.svg", "accent_text"), "primary")
         save.setDefault(True)
         save.clicked.connect(lambda: self.save())
-        restart = self.make_action("restart", "Guardar y reiniciar", QIcon(str(ICONS / "selector.svg")))
+        restart = self.make_action("restart", tr("save_restart"), foreground_icon(ICONS / "selector.svg", "danger_text"), "danger")
         restart.clicked.connect(lambda: self.save(reboot=True))
 
         footer = QHBoxLayout()
@@ -358,7 +293,8 @@ class BootSelector(QDialog):
         footer.addWidget(restart)
         footer.addStretch()
         content_width = max(220, primary.width() if primary else 0, footer.sizeHint().width())
-        self.setFixedWidth(content_width + 40)
+        frame_margins = self.shell.contentsMargins()
+        self.setFixedWidth(content_width + 40 + frame_margins.left() + frame_margins.right())
         if compact:
             layout.addWidget(self.build_secondary_row(compact, content_width), alignment=Qt.AlignmentFlag.AlignLeft)
         if primary:
@@ -369,15 +305,17 @@ class BootSelector(QDialog):
         selected.setFocus()
         self.ensure_tile_visible(selected)
 
-    def make_action(self, name, title, icon):
+    def make_action(self, name, title, icon, role):
         button = QPushButton(icon, title, self.body)
         button.setObjectName(name)
+        button.setProperty("role", role)
         button.setIconSize(QSize(18, 18))
-        button.setFixedSize(PRIMARY_WIDTH, SAVE_SIZE)
+        button.ensurePolished()
+        button.setFixedSize(max(PRIMARY_WIDTH, button.sizeHint().width()), SAVE_SIZE)
         button.setAutoDefault(False)
         return button
 
-    def edit_entries(self):
+    def open_settings(self):
         groups = []
         for key, group in zip(self.group_ids, self.groups):
             icon = entry_icon(group[0])
@@ -390,15 +328,23 @@ class BootSelector(QDialog):
         main, secondary = self.sections()
         active = self.tiles.checkedId()
         editor = EntryEditor(
-            self, self.preferences,
-            [("main", "Principales", [groups[index] for index in main]),
-             ("secondary", "Secundarias", [groups[index] for index in secondary])],
-            self.group_ids[active],
+            self.preferences,
+            [("main", tr("primary"), [groups[index] for index in main]),
+             ("secondary", tr("secondary"), [groups[index] for index in secondary])],
+            self.group_ids[active], preview=self.preview,
         )
-        if editor.exec() == QDialog.DialogCode.Accepted:
-            self.preferences = editor.preferences
+
+        def apply_preferences(preferences):
+            self.preferences = preferences
             self.rebuild_tiles(active)
-        editor.deleteLater()
+
+        editor.saved.connect(apply_preferences)
+        dialog = SettingsDialog(self, editor=editor, allow_boot=isinstance(self.store, HelperStore))
+        dialog.exec()
+        self.reload_entries = dialog.boot_changed
+        dialog.deleteLater()
+        if self.reload_entries:
+            self.reject()
 
     def showEvent(self, event):
         super().showEvent(event)
@@ -432,7 +378,7 @@ class BootSelector(QDialog):
         vertical = height + (SCROLL_SIZE if horizontal else 0) > max_height
         horizontal = width + (SCROLL_SIZE if vertical else 0) > max_width
 
-        scroll = self.make_scroll_area(container, "Opciones de arranque")
+        scroll = self.make_scroll_area(container, tr("boot_options"))
         scroll.setFixedSize(
             min(max_width, width + (SCROLL_SIZE if vertical else 0)),
             min(max_height, height + (SCROLL_SIZE if horizontal else 0)),
@@ -448,7 +394,7 @@ class BootSelector(QDialog):
             row.addWidget(self.make_tile(container, index, compact=True))
         container.setFixedSize(row.sizeHint())
 
-        scroll = self.make_scroll_area(container, "Opciones secundarias")
+        scroll = self.make_scroll_area(container, tr("secondary_options"))
         scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setFixedSize(
             min(container.width(), max_width),
@@ -480,6 +426,7 @@ class BootSelector(QDialog):
             tile.setIconSize(QSize(20, 20))
         else:
             tile = QToolButton(parent)
+            tile.setObjectName("systemTile")
             tile.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
             tile.setIconSize(QSize(64, 64))
         tile.setCheckable(True)
@@ -548,31 +495,38 @@ class BootSelector(QDialog):
         tile = self.tiles.button(row)
         self.variant_menu.popup(tile.mapToGlobal(QPoint(0, tile.height())))
 
-    def open_settings(self):
-        self.wants_settings = True
-        self.reject()
-
     def choose_variant(self, action):
         row, index = action.data()
         self.chosen[row] = index
         self.tiles.button(row).setChecked(True)
 
+    def confirm_restart(self):
+        box = QMessageBox(QMessageBox.Icon.Question, tr("save_restart"), tr("confirm_restart"), parent=self)
+        restart = box.addButton(tr("save_restart"), QMessageBox.ButtonRole.AcceptRole)
+        cancel = box.addButton(tr("cancel"), QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(cancel)
+        box.setEscapeButton(cancel)
+        box.exec()
+        return box.clickedButton() is restart
+
     def save(self, *, reboot=False):
-        if self.preview:
-            self.accept()
-            return
         row = self.tiles.checkedId()
         if row < 0:
+            return
+        if reboot and not self.confirm_restart():
+            return
+        if self.preview:
+            self.accept()
             return
         entry = self.groups[row][self.chosen[row]]
         try:
             self.store.save(entry.target)
         except (OSError, ValueError) as error:
-            QMessageBox.critical(self, APP_TITLE, f"No se pudo guardar la selección.\n\n{error}")
+            QMessageBox.critical(self, tr("app_title"), f"{tr('save_failed')}\n\n{error}")
             return
         if reboot:
             if not self.reboot_program:
-                self.show_reboot_failure("No se encontró un comando de reinicio en este sistema.")
+                self.show_reboot_failure(tr("restart_command_missing"))
                 return
             self.setEnabled(False)
             self.reboot_process.start()
@@ -593,7 +547,7 @@ class BootSelector(QDialog):
             self.show_reboot_failure(self.reboot_process.errorString())
 
     def show_reboot_failure(self, reason):
-        QMessageBox.warning(self, APP_TITLE, f"La selección se guardó, pero no se pudo reiniciar.\n\n{reason}")
+        QMessageBox.warning(self, tr("app_title"), f"{tr('restart_failed')}\n\n{reason}")
 
 
 def demo_entries():
@@ -606,49 +560,49 @@ def demo_entries():
     ]
 
 
-def ask_after_error(error, with_settings):
+def ask_after_error(error):
     """Devuelve «retry», «settings» o None."""
-    box = QMessageBox(QMessageBox.Icon.Warning, APP_TITLE, str(error))
-    retry = box.addButton("Reintentar", QMessageBox.ButtonRole.AcceptRole)
-    settings = box.addButton("Ajustes", QMessageBox.ButtonRole.ActionRole) if with_settings else None
-    box.addButton("Cerrar", QMessageBox.ButtonRole.RejectRole)
+    box = QMessageBox(QMessageBox.Icon.Warning, tr("app_title"), str(error))
+    retry = box.addButton(tr("retry"), QMessageBox.ButtonRole.AcceptRole)
+    settings = box.addButton(tr("settings"), QMessageBox.ButtonRole.ActionRole)
+    box.addButton(tr("close"), QMessageBox.ButtonRole.RejectRole)
     box.exec()
     if box.clickedButton() is retry:
         return "retry"
-    return "settings" if settings is not None and box.clickedButton() is settings else None
+    return "settings" if box.clickedButton() is settings else None
 
 
 def main():
     parser = argparse.ArgumentParser(allow_abbrev=False)
-    parser.add_argument("--carpeta", type=Path, metavar="RUTA", help="usa los datos de esta carpeta")
-    parser.add_argument("--vista-previa", action="store_true", help="muestra una entrada ficticia sin guardar")
+    parser.add_argument("--folder", "--carpeta", type=Path, metavar="PATH", help="use data from this folder")
+    parser.add_argument("--preview", "--vista-previa", action="store_true", help="show sample entries without saving")
     options, qt_args = parser.parse_known_args()
     app = QApplication([sys.argv[0], *qt_args])
+    prepare_appearance(app)
     app.setDesktopFileName("selector-grub")
-    if options.vista_previa:
+    if options.preview:
         BootSelector(demo_entries(), preview=True).exec()
         return 0
-    show_settings = options.carpeta is None and not is_active()
+    show_settings = options.folder is None and not is_active()
     while True:
         if show_settings:
-            SettingsDialog(STYLE).exec()
-            if not is_active():
+            SettingsDialog(allow_boot=options.folder is None).exec()
+            if options.folder is None and not is_active():
                 return 0
             show_settings = False
         try:
-            store = FolderStore(options.carpeta) if options.carpeta else HelperStore()
+            store = FolderStore(options.folder) if options.folder else HelperStore()
             menu, current = store.load()
             dialog = BootSelector(read_entries(menu), current, store)
         except (OSError, ValueError) as error:
-            answer = ask_after_error(error, options.carpeta is None)
+            answer = ask_after_error(error)
             if answer is None:
                 return 1
             show_settings = answer == "settings"
             continue
         dialog.exec()
-        if not dialog.wants_settings:
+        if not dialog.reload_entries or not is_active():
             return 0
-        show_settings = True
 
 
 if __name__ == "__main__":

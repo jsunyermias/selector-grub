@@ -4,6 +4,7 @@ from pathlib import Path
 from shutil import which
 
 from almacen import command
+from localizacion import tr
 
 
 NAME = "selector-grub-menu"
@@ -30,7 +31,7 @@ def detect(explicit, runit_directory=None):
         return "sysv"
     if which("crontab"):
         return "cron"
-    raise ValueError("No se detectó un gestor compatible. Indica --init o ejecuta vigilar_menu.py --una-vez desde el inicio de tu distro.")
+    raise ValueError(tr("startup_unsupported"))
 
 
 def definition(init):
@@ -81,7 +82,7 @@ esac
 """
     if init == "runit":
         return f"#!/bin/sh\nexec {WRAPPER}\n"
-    raise ValueError(f"Gestor sin definición de servicio: {init}")
+    raise ValueError(tr("service_missing", init))
 
 
 def prerequisites(init, runit_directory=None):
@@ -91,9 +92,9 @@ def prerequisites(init, runit_directory=None):
     }
     missing = [tool for tool in required[init] if not which(tool)]
     if missing:
-        raise ValueError(f"Faltan las herramientas de {init}: {', '.join(missing)}.")
+        raise ValueError(tr("startup_tools_missing", init, ", ".join(missing)))
     if init == "runit" and active_runit_directory(runit_directory) is None:
-        raise ValueError("Indica el directorio supervisado con --directorio-runit.")
+        raise ValueError(tr("runit_directory"))
     if init == "cron":
         for path in Path("/proc").glob("[0-9]*/comm"):
             try:
@@ -101,7 +102,7 @@ def prerequisites(init, runit_directory=None):
                     return
             except OSError:
                 continue
-        raise ValueError("Inicia cron o crond antes de instalar el trigger con --init cron.")
+        raise ValueError(tr("start_cron"))
 
 
 def enable(init, write, runit_directory=None):
@@ -124,9 +125,9 @@ def enable(init, write, runit_directory=None):
         service = Path("/etc/sv") / NAME
         link = active_runit_directory(runit_directory) / NAME
         if link.is_symlink() and link.resolve() != service:
-            raise ValueError(f"{link} apunta a otro servicio.")
+            raise ValueError(tr("link_other_service", link))
         if link.exists() and not link.is_symlink():
-            raise ValueError(f"{link} existe y no es un enlace al servicio.")
+            raise ValueError(tr("link_exists", link))
         write(service / "run", definition(init), 0o755)
         if not link.is_symlink():
             link.symlink_to(service, target_is_directory=True)

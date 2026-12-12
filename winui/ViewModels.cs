@@ -36,24 +36,10 @@ public sealed class Tile(BootGroup group) : Observable
     public bool IsSelected
     {
         get => selected;
-        set
-        {
-            Set(ref selected, value);
-            Set(ref stroke, Resource<Brush>(value ? "AccentFillColorDefaultBrush" : "CardStrokeColorDefaultBrush"), nameof(Stroke));
-            Set(ref fill, Resource<Brush>(value ? "SubtleFillColorSecondaryBrush" : "CardBackgroundFillColorDefaultBrush"), nameof(Fill));
-            Set(ref thickness, new Thickness(value ? 2 : 1), nameof(StrokeThickness));
-        }
+        set => Set(ref selected, value, nameof(SelectionVisibility));
     }
 
-    private Brush? stroke = Resource<Brush>("CardStrokeColorDefaultBrush");
-    private Brush? fill = Resource<Brush>("CardBackgroundFillColorDefaultBrush");
-    private Thickness thickness = new(1);
-    public Brush? Stroke => stroke;
-    public Brush? Fill => fill;
-    public Thickness StrokeThickness => thickness;
-
-    private static T? Resource<T>(string key) where T : class =>
-        Application.Current.Resources.TryGetValue(key, out var value) ? value as T : null;
+    public Visibility SelectionVisibility => selected ? Visibility.Visible : Visibility.Collapsed;
 
     public string Label { get => label; set => Set(ref label, value); }
     public string Subtitle { get => subtitle; set => Set(ref subtitle, value); }

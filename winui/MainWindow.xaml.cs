@@ -1,20 +1,17 @@
 using System.Diagnostics;
-using Microsoft.UI.Input;
-using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Input;
 using SelectorGrub.Model;
-using Windows.Foundation;
 using Windows.Graphics;
-using Windows.Storage.Pickers;
+
+using static SelectorGrub.Localization;
 
 namespace SelectorGrub;
 
 public sealed partial class MainWindow : Window
 {
-    private const string AppTitle = "Selector de arranque GRUB";
-
     private readonly LaunchOptions options;
     private string? folder;
     private List<BootGroup> groups = [];
@@ -25,6 +22,7 @@ public sealed partial class MainWindow : Window
     private List<Tile> mainTiles = [];
     private List<Tile> secondaryTiles = [];
     private bool syncingSelection;
+    private bool restartInProgress;
     private bool sized;
 
     public MainWindow(LaunchOptions options)
@@ -33,10 +31,20 @@ public sealed partial class MainWindow : Window
         preferences = Preferences.Empty();
         InitializeComponent();
 
-        Title = options.Preview ? $"Vista previa · {AppTitle}" : AppTitle;
+        string title = Tr("app_title");
+        Title = options.Preview ? Tr("preview", title) : title;
+        Root.Language = Language;
+        SaveText.Text = Tr("save");
+        RestartText.Text = Tr("save_restart");
+        RetryButton.Content = Tr("retry");
+        NoticeSettingsButton.Content = Tr("settings");
+        AutomationProperties.SetName(MainList, Tr("boot_options"));
+        AutomationProperties.SetName(SecondaryList, Tr("secondary_options"));
+        AutomationProperties.SetName(SettingsButton, Tr("settings"));
+        ToolTipService.SetToolTip(SettingsButton, Tr("settings"));
         TitleText.Text = Title;
         WindowChrome.Setup(this, AppTitleBar, TitleIcon);
-        EditButton.Visibility = options.Preview ? Visibility.Collapsed : Visibility.Visible;
+        WindowChrome.ApplyTheme(this, Root, AppSettings.Load().Theme);
         AppWindow.Resize(new SizeInt32(720, 520));
 
         Load();
@@ -48,30 +56,14 @@ public sealed partial class MainWindow : Window
             FocusSelected();
         };
         AppTitleBar.SizeChanged += (_, _) => UpdateTitleBarRegions();
-        EditButton.SizeChanged += (_, _) => UpdateTitleBarRegions();
+        AppTitleBar.Loaded += (_, _) => UpdateTitleBarRegions();
+        SettingsButton.SizeChanged += (_, _) => UpdateTitleBarRegions();
     }
 
     /// <summary>
-    /// La barra de título entera sirve para arrastrar la ventana; la zona del lápiz se marca
-    /// como «passthrough» para que reciba los clics.
+    /// El botón de ajustes recibe clics dentro de la barra de título.
     /// </summary>
-    private void UpdateTitleBarRegions()
-    {
-        var source = InputNonClientPointerSource.GetForWindowId(AppWindow.Id);
-        if (EditButton.Visibility != Visibility.Visible || EditButton.XamlRoot is null || EditButton.ActualWidth == 0)
-        {
-            source.ClearRegionRects(NonClientRegionKind.Passthrough);
-            return;
-        }
-        double scale = EditButton.XamlRoot.RasterizationScale;
-        var bounds = EditButton.TransformToVisual(null).TransformBounds(new Rect(0, 0, EditButton.ActualWidth, EditButton.ActualHeight));
-        source.SetRegionRects(NonClientRegionKind.Passthrough,
-        [
-            new RectInt32(
-                (int)Math.Round(bounds.X * scale), (int)Math.Round(bounds.Y * scale),
-                (int)Math.Round(bounds.Width * scale), (int)Math.Round(bounds.Height * scale)),
-        ]);
-    }
+    private void UpdateTitleBarRegions() => WindowChrome.SetInteractiveTitleControl(this, SettingsButton);
 
     /// <summary>Solo existe en la compilación de prueba CAPTURA.</summary>
     partial void StartCapture();
@@ -89,8 +81,8 @@ public sealed partial class MainWindow : Window
         catch (Exception error)
         {
             preferences = Preferences.Empty();
-            ShowNotice(InfoBarSeverity.Warning, "No se pudieron leer las preferencias",
-                $"{error.Message} Se usarán los títulos e iconos predeterminados.", chooseFolder: false);
+            ShowNotice(InfoBarSeverity.Warning, Tr("preferences_read_failed"),
+                $"{error.Message} {Tr("preferences_defaults")}", showActions: false);
         }
 
         List<BootEntry> entries = [];
@@ -103,19 +95,19 @@ public sealed partial class MainWindow : Window
         catch (Exception error)
         {
             folder = null;
-            ShowNotice(InfoBarSeverity.Error, "No se pudo leer menuentries.txt", error.Message, chooseFolder: !options.Preview);
+            ShowNotice(InfoBarSeverity.Error, Tr("menu_read_failed"), error.Message, showActions: !options.Preview);
         }
         if (options.Preview) entries.Add(GrubMenu.CreateEntry("demo-fedora", "Fedora", "Linux"));
 
         if (folder is null && !options.Preview && !Notice.IsOpen)
         {
-            ShowNotice(InfoBarSeverity.Warning, "No encuentro el pendrive del selector",
-                "Conéctalo y pulsa Reintentar. Si es la primera vez, arranca Linux, abre el selector y pulsa Activar.",
-                chooseFolder: true);
+            ShowNotice(InfoBarSeverity.Warning, Tr("drive_missing"),
+                Tr("drive_retry"),
+                showActions: true);
         }
         else if (folder is not null && entries.Count == 0)
         {
-            ShowNotice(InfoBarSeverity.Error, "No hay entradas", "menuentries.txt no contiene entradas de arranque válidas.", chooseFolder: true);
+            ShowNotice(InfoBarSeverity.Error, Tr("no_entries"), Tr("invalid_menu"), showActions: true);
         }
 
         groups = GrubMenu.GroupEntries(entries);
@@ -132,7 +124,6 @@ public sealed partial class MainWindow : Window
                 break;
             }
         }
-        EditButton.IsEnabled = groups.Count > 0;
         BuildSelector();
     }
 
@@ -142,12 +133,12 @@ public sealed partial class MainWindow : Window
         catch (Exception) { return ""; }
     }
 
-    private void ShowNotice(InfoBarSeverity severity, string title, string message, bool chooseFolder)
+    private void ShowNotice(InfoBarSeverity severity, string title, string message, bool showActions)
     {
         Notice.Severity = severity;
         Notice.Title = title;
         Notice.Message = message;
-        NoticeButtons.Visibility = chooseFolder ? Visibility.Visible : Visibility.Collapsed;
+        NoticeButtons.Visibility = showActions ? Visibility.Visible : Visibility.Collapsed;
         Notice.Visibility = Visibility.Visible;
         Notice.IsOpen = true;
     }
@@ -159,25 +150,6 @@ public sealed partial class MainWindow : Window
         FocusSelected();
     }
 
-    private async void OnChooseFolder(object sender, RoutedEventArgs e)
-    {
-        var picker = new FolderPicker { SuggestedStartLocation = PickerLocationId.ComputerFolder };
-        picker.FileTypeFilter.Add("*");
-        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
-        var picked = await picker.PickSingleFolderAsync();
-        if (picked is null) return;
-        try
-        {
-            Files.CheckFolder(picked.Path);
-        }
-        catch (Exception error)
-        {
-            await ShowMessage("Carpeta no válida", error.Message);
-            return;
-        }
-        ReloadWithFolder(picked.Path);
-    }
-
     private void ReloadWithFolder(string path)
     {
         Notice.IsOpen = false;
@@ -186,7 +158,7 @@ public sealed partial class MainWindow : Window
         {
             folder = Files.CheckFolder(path);
             var entries = GrubMenu.ReadEntries(Path.Combine(folder, "menuentries.txt"));
-            if (entries.Count == 0) throw new InvalidDataException("menuentries.txt no contiene entradas de arranque válidas.");
+            if (entries.Count == 0) throw new InvalidDataException(Tr("invalid_menu"));
             groups = GrubMenu.GroupEntries(entries);
             current = SafeReadChoice(Path.Combine(folder, Choice.FileName));
             chosen.Clear();
@@ -204,9 +176,8 @@ public sealed partial class MainWindow : Window
         {
             folder = null;
             groups = [];
-            ShowNotice(InfoBarSeverity.Error, "No se pudo leer menuentries.txt", error.Message, chooseFolder: true);
+            ShowNotice(InfoBarSeverity.Error, Tr("menu_read_failed"), error.Message, showActions: true);
         }
-        EditButton.IsEnabled = groups.Count > 0;
         BuildSelector();
         FitWindow();
         FocusSelected();
@@ -271,7 +242,7 @@ public sealed partial class MainWindow : Window
 
     private void UpdateSummary()
     {
-        bool canSave = selected is not null && (folder is not null || options.Preview);
+        bool canSave = !restartInProgress && selected is not null && (folder is not null || options.Preview);
         SaveButton.IsEnabled = canSave;
         RestartButton.IsEnabled = canSave;
     }
@@ -342,7 +313,21 @@ public sealed partial class MainWindow : Window
 
     private async Task SaveSelection(bool restart)
     {
-        if (selected is null) return;
+        if (selected is null || restartInProgress || (!options.Preview && folder is null)) return;
+        string target = CurrentEntry(selected).Target;
+        if (restart)
+        {
+            var confirmation = new ContentDialog
+            {
+                Title = Tr("save_restart"),
+                Content = new TextBlock { Text = Tr("confirm_restart"), TextWrapping = TextWrapping.Wrap },
+                PrimaryButtonText = Tr("save_restart"),
+                CloseButtonText = Tr("cancel"),
+                DefaultButton = ContentDialogButton.Close,
+                XamlRoot = Root.XamlRoot,
+            };
+            if (await ShowDialog(confirmation) != ContentDialogResult.Primary) return;
+        }
         if (options.Preview)
         {
             Close();
@@ -351,15 +336,17 @@ public sealed partial class MainWindow : Window
         if (folder is null) return;
         try
         {
-            Choice.Save(Path.Combine(folder, Choice.FileName), CurrentEntry(selected).Target);
+            Choice.Save(Path.Combine(folder, Choice.FileName), target);
         }
         catch (Exception error)
         {
-            await ShowMessage("No se pudo guardar la selección", error.Message);
+            await ShowMessage(Tr("save_failed"), error.Message);
             return;
         }
         if (restart)
         {
+            restartInProgress = true;
+            UpdateSummary();
             try
             {
                 var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "shutdown.exe"), "/r /t 0")
@@ -376,9 +363,10 @@ public sealed partial class MainWindow : Window
             }
             catch (Exception error)
             {
-                current = CurrentEntry(selected).Target;
+                current = target;
+                restartInProgress = false;
                 UpdateSummary();
-                await ShowMessage("La selección se guardó, pero no se pudo reiniciar", error.Message);
+                await ShowMessage(Tr("restart_failed"), error.Message);
                 return;
             }
         }
@@ -390,7 +378,8 @@ public sealed partial class MainWindow : Window
     private void OnEscape(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
         args.Handled = true;
-        Close();
+        if (openDialog is { } dialog) dialog.Hide();
+        else Close();
     }
 
     /// <summary>Ajusta la ventana a su contenido y la centra en la pantalla.</summary>
@@ -405,7 +394,7 @@ public sealed partial class MainWindow : Window
         {
             Title = title,
             Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true },
-            CloseButtonText = "Aceptar",
+            CloseButtonText = Tr("ok"),
             XamlRoot = Root.XamlRoot,
         };
         await ShowDialog(dialog);
@@ -417,6 +406,7 @@ public sealed partial class MainWindow : Window
     private async Task<ContentDialogResult> ShowDialog(ContentDialog dialog)
     {
         if (openDialog is not null) return ContentDialogResult.None;
+        dialog.RequestedTheme = Root.ActualTheme;
         openDialog = dialog;
         try
         {
@@ -432,6 +422,6 @@ public sealed partial class MainWindow : Window
     public void ReportUnexpected(Exception error)
     {
         if (Root.XamlRoot is null || openDialog is not null) return;
-        _ = ShowMessage("Error inesperado", error.Message);
+        _ = ShowMessage(Tr("unexpected_error"), error.Message);
     }
 }

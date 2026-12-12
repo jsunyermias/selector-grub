@@ -20,9 +20,10 @@ Section: admin
 Priority: optional
 Homepage: https://github.com/jsunyermias/selector-grub
 Depends: python3 (>= 3.9), python3-pyqt6, qt6-svg-plugins | libqt6svg6, pkexec | policykit-1, grub-common, util-linux, mount
-Description: Elige qué sistema arrancará la próxima vez
- Ventana sencilla para elegir desde Linux o Windows la entrada de GRUB que
- arrancará. La elección se guarda en un pendrive que se deja conectado.
+Recommends: qt6-translations-l10n
+Description: Choose which system starts next
+ Choose the next GRUB boot entry from Linux or Windows. The selector stores
+ the choice on a USB drive that stays plugged in.
 EOF
 cat > "$stage/DEBIAN/prerm" <<'EOF'
 #!/bin/sh

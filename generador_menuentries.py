@@ -7,6 +7,9 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 
+from localizacion import tr
+
+
 GRUB_CONFIGS = (Path("/boot/grub/grub.cfg"), Path("/boot/grub2/grub.cfg"))
 DECLARATION = re.compile(r"^(menuentry|submenu)\s+")
 BLS_CALL = re.compile(r"^[ \t]*blscfg(?:[ \t;]|$)", re.MULTILINE)
@@ -17,7 +20,7 @@ VERSION_PARTS = re.compile(r"(\d+)")
 def read_header(line):
     kind, title, *options = shlex.split(line, comments=True)
     if "{" not in options:
-        raise ValueError(f"No se encontró el inicio del bloque de {title!r}.")
+        raise ValueError(tr("menu_block_missing", repr(title)))
     end = options.index("{")
     entry_id = title
     for index, option in enumerate(options[:end]):
@@ -82,14 +85,14 @@ def read_menu(config, bls=()):
         os_name = classify(title, entry_id, options)
         target.append(f"id={'>'.join(path)}\ntitle={title}\nos={os_name}\n")
     if entry_indent is not None or submenus:
-        raise ValueError("Hay bloques de GRUB sin cerrar.")
+        raise ValueError(tr("menu_block_unclosed"))
     return primary + advanced
 
 
 def grub_config_path():
     paths = {path.resolve(): path for path in GRUB_CONFIGS if path.is_file()}
     if len(paths) != 1:
-        raise ValueError("No se encontró la configuración de GRUB 2. Instala el selector en el Linux cuyo menú de GRUB aparece al encender.")
+        raise ValueError(tr("grub_config_missing"))
     return next(iter(paths.values()))
 
 
@@ -127,7 +130,7 @@ def read_bls(path):
             metadata = f"group=bls:{machine[1].lower()}\ngroup_label={label}\n"
         entries.append(f"id={file.stem}\ntitle={title}\n{metadata}kernel={version}\nmode={mode}\nos=Linux\n")
     if not entries:
-        raise ValueError(f"GRUB usa blscfg, pero no se encontraron entradas Linux en {path}.")
+        raise ValueError(tr("bls_entries_missing", path))
     return entries
 
 
@@ -148,7 +151,7 @@ def update_menu(config_path, menu_path, bls_dir=None):
     bls = read_bls(bls_dir or default_bls_dir(config_path)) if BLS_CALL.search(config) else ()
     entries = read_menu(config, bls)
     if not entries:
-        raise ValueError(f"No hay entradas de arranque en {config_path}.")
+        raise ValueError(tr("no_entries_in_config", config_path))
     # Escribir primero al lado del destino conserva la lista anterior si algo falla.
     atomic_write(menu_path, "# Entradas generadas a partir de GRUB\n\n" + "\n".join(entries))
     return len(entries)
@@ -156,7 +159,7 @@ def update_menu(config_path, menu_path, bls_dir=None):
 
 def integration_script(uuid):
     if not re.fullmatch(r"[a-f0-9]{4}-[a-f0-9]{4}", uuid, flags=re.IGNORECASE):
-        raise ValueError("El UUID debe ser el de una partición FAT32.")
+        raise ValueError(tr("fat_uuid_required"))
     script = """#!/bin/sh
 cat <<'EOF'
 # Selector GRUB: conserva los arranques puntuales solicitados por GRUB.
